@@ -2,6 +2,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -9,27 +10,33 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 public class Server {
-    private static final String VINEFLOWER_JAR =
-        System.getenv().getOrDefault("VINEFLOWER_JAR", "/app/vineflower.jar");
     private static final String API_KEY = System.getenv("VINEFLOWER_API_KEY");
     private static final Pattern CLASS_NAME_PATTERN =
         Pattern.compile("\"className\"\\s*:\\s*\"([^\"]*)\"");
     private static final Pattern CLASS_B64_PATTERN =
         Pattern.compile("\"classBase64\"\\s*:\\s*\"([A-Za-z0-9+/=\\r\\n]+)\"");
 
+    private static final Object DECOMPILE_LOCK = new Object();
+    private static Method vineflowerMain;
+
     public static void main(String[] args) throws Exception {
+        // Vineflower einmalig beim Start in der JVM laden (kein langsamer JVM-Neustart pro Request!)
+        Class<?> vfClass = Class.forName(
+            "org.jetbrains.java.decompiler.main.decompiler.ConsoleDecompiler"
+        );
+        vineflowerMain = vfClass.getMethod("main", String[].class);
+
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
         server.setExecutor(Executors.newFixedThreadPool(4));
 
         server.createContext("/health", exchange -> {
-            sendJson(exchange, 200, "{\"status\":\"ok\",\"engine\":\"vineflower-1.12.0\"}");
+            sendJson(exchange, 200, "{\"status\":\"ok\",\"engine\":\"vineflower-1.12.0-inprocess\"}");
         });
 
         server.createContext("/decompile", Server::handleDecompile);
@@ -42,7 +49,7 @@ public class Server {
         });
 
         server.start();
-        System.out.println("Vineflower API listening on port " + port);
+        System.out.println("Vineflower In-Process API listening on port " + port);
     }
 
     private static void handleDecompile(HttpExchange exchange) throws IOException {
@@ -97,22 +104,14 @@ public class Server {
             Path classFile = inDir.resolve(safeBase);
             Files.write(classFile, classBytes);
 
-            ProcessBuilder pb = new ProcessBuilder(
-                "java",
-                "-Xmx384m",
-                "-jar",
-                VINEFLOWER_JAR,
+            String[] vfArgs = new String[] {
+                "-log=ERROR",
                 classFile.toString(),
                 outDir.toString()
-            );
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.getInputStream().readAllBytes();
-            boolean finished = p.waitFor(15, TimeUnit.SECONDS);
-            if (!finished) {
-                p.destroyForcibly();
-                sendJson(exchange, 504, "{\"available\":true,\"error\":\"Vineflower timeout\"}");
-                return;
+            };
+
+            synchronized (DECOMPILE_LOCK) {
+                vineflowerMain.invoke(null, (Object) vfArgs);
             }
 
             Path javaFile = null;
@@ -127,11 +126,12 @@ public class Server {
 
             String source = Files.readString(javaFile, StandardCharsets.UTF_8);
             sendJson(exchange, 200, "{\"available\":true,\"source\":" + jsonQuote(source) + "}");
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
             sendJson(
                 exchange,
                 500,
-                "{\"available\":true,\"error\":" + jsonQuote(String.valueOf(e.getMessage())) + "}"
+                "{\"available\":true,\"error\":" + jsonQuote(String.valueOf(cause.getMessage())) + "}"
             );
         } finally {
             deleteRecursively(tmpDir);

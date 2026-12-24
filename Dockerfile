@@ -10,7 +10,6 @@ COPY Server.java /app/Server.java
 RUN javac --release 21 /app/Server.java
 
 ENV PORT=8080
-ENV VINEFLOWER_JAR=/app/vineflower.jar
 EXPOSE 8080
 
-CMD ["java", "-Xmx128m", "-cp", "/app", "Server"]
+CMD ["java", "-Xmx384m", "-cp", "/app:/app/vineflower.jar", "Server"]
