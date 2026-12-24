@@ -1,31 +1,31 @@
 # Vineflower Decompiler API
 
-Ultraleichter, self-hostbarer **Java-21 HTTP-Microservice** (0 externe Dependencies), der `.class`-Dateien on-the-fly mit **Vineflower 1.12.0** in sauberen Java-Quellcode dekompiliert.
+A lightweight, self-hostable **Java 21 HTTP microservice** (zero external dependencies) that decompiles `.class` files on the fly into clean Java source code using **Vineflower 1.12.0**.
 
-Entwickelt für den **RAT Scanner auf [abbezahlen.net/scanner](https://abbezahlen.net/scanner)** — komplett Open Source, damit jeder seine eigene Vineflower-API in 2 Minuten kostenlos hosten kann.
+Built for the Minecraft Mod RAT Scanner on **[abbezahlen.net/scanner](https://abbezahlen.net/scanner)** — open source so anyone can host their own Vineflower API for free in 2 minutes.
 
 ---
 
 ## Features
 
-- **Zero Dependencies:** Reines Java 21 (`com.sun.net.httpserver.HttpServer`)
-- **Vineflower 1.12.0:** Wird automatisch beim Docker-Build vom offiziellen GitHub-Release geladen
-- **Isoliert & sicher:** Jede Dekompilierung läuft in einem eigenen Prozess mit 15s Timeout, 3 MB Payload-Limit und automatischer Temp-Ordner-Bereinigung
-- **Optionaler API-Key:** Schutz über `VINEFLOWER_API_KEY` (`Authorization: Bearer ...`)
-- **Free-Tier ready:** Läuft kostenlos auf **Render.com**, **Fly.io**, **Railway** oder jedem Docker-Host
+- **Zero Dependencies:** Pure Java 21 (`com.sun.net.httpserver.HttpServer`)
+- **Vineflower 1.12.0:** Automatically downloaded from the official GitHub release during Docker build
+- **Isolated & Safe:** Each decompilation runs in its own child process with a 15s timeout, 3 MB payload limit, and automatic temp directory cleanup
+- **Optional API Key:** Protect your endpoint via `VINEFLOWER_API_KEY` (`Authorization: Bearer ...`)
+- **Free-Tier Ready:** Runs for free on **Render**, **Fly.io**, **Railway**, or any Docker host
 
 ---
 
-## API-Endpunkte
+## API Endpoints
 
 ### `GET /health`
-Health-Check für Render / Docker.
+Health check endpoint for Render / Docker.
 ```json
 { "status": "ok", "engine": "vineflower-1.12.0" }
 ```
 
 ### `POST /decompile`
-Dekompilierung einer einzelnen `.class`-Datei (Base64-kodiert).
+Decompiles a single base64-encoded `.class` file.
 
 **Request (`application/json`):**
 ```json
@@ -43,37 +43,37 @@ Dekompilierung einer einzelnen `.class`-Datei (Base64-kodiert).
 }
 ```
 
-**Beispiel mit `curl`:**
+**Example with `curl`:**
 ```bash
 B64=$(base64 -w 0 Example.class)
-curl -X POST https://deine-api.onrender.com/decompile \
+curl -X POST https://your-service.onrender.com/decompile \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer DEIN_API_KEY" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
   -d "{\"className\":\"Example.class\",\"classBase64\":\"$B64\"}"
 ```
 
 ---
 
-## Kostenlos auf Render.com deployen (2 Minuten)
+## Deploy for Free on Render (2 Minutes)
 
-1. Dieses Repo forken oder direkt verbinden auf **[render.com](https://render.com)**.
-2. **New + → Web Service** → `vineflower-api` auswählen:
+1. Fork or connect this repository on **[render.com](https://render.com)**.
+2. Click **New + → Web Service** and select `vineflower-api`:
    - **Runtime:** `Docker`
-   - **Region:** `Frankfurt` (EU)
+   - **Region:** `Frankfurt` (EU) or nearest region
    - **Instance Type:** `Free`
-   - *(Optional)* Environment Variable `VINEFLOWER_API_KEY` setzen.
-3. **Create Web Service** klicken.
-4. Danach in deinem Next.js / Vercel-Projekt eintragen:
-   - `VINEFLOWER_API_URL` = `https://<dein-service>.onrender.com/decompile`
-   - `VINEFLOWER_API_KEY` = *(derselbe Key wie auf Render, falls gesetzt)*
+   - *(Optional)* Add environment variable `VINEFLOWER_API_KEY`.
+3. Click **Create Web Service**.
+4. Point your frontend / Next.js app (e.g. on Vercel) to the service:
+   - `VINEFLOWER_API_URL` = `https://<your-service>.onrender.com/decompile`
+   - `VINEFLOWER_API_KEY` = *(same key as on Render, if set)*
 
 ---
 
-## Lokal mit Docker starten
+## Run Locally with Docker
 
 ```bash
 docker build -t vineflower-api .
-docker run -p 8080:8080 -e VINEFLOWER_API_KEY=geheim vineflower-api
+docker run -p 8080:8080 -e VINEFLOWER_API_KEY=secret vineflower-api
 ```
 
 ---
@@ -81,4 +81,4 @@ docker run -p 8080:8080 -e VINEFLOWER_API_KEY=geheim vineflower-api
 ## Credits
 
 - Decompiler Engine: [Vineflower](https://github.com/Vineflower/vineflower) (Apache-2.0 License)
-- Projekt & Community: [abbezahlen.net](https://abbezahlen.net)
+- Built for: [abbezahlen.net](https://abbezahlen.net)
