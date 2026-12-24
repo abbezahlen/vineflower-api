@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: abbezahlen-vineflower-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: VINEFLOWER_API_KEY
+        generateValue: true
